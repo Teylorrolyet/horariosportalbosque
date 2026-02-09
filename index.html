@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Portal Bosque · Registro de Horarios</title>
+<link rel="manifest" href="manifest.json">
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:system-ui,sans-serif;
+  background:#f0f7f4;
+  min-height:100vh;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+}
+.panel{
+  background:#fff;
+  width:100%;
+  max-width:520px;
+  padding:2rem;
+  border-radius:14px;
+  box-shadow:0 20px 40px rgba(0,0,0,.1);
+}
+h1{text-align:center}
+.subtitle{text-align:center;color:#64748b;margin-bottom:1rem}
+input,button{
+  width:100%;
+  padding:.75rem;
+  margin-bottom:.7rem;
+  border-radius:8px;
+  border:1px solid #cbd5f5;
+}
+button{
+  background:#14532d;
+  color:#fff;
+  border:none;
+  font-weight:600;
+}
+.hidden{display:none}
+table{width:100%;border-collapse:collapse;margin-top:1rem}
+th,td{text-align:center;padding:.5rem;border-bottom:1px solid #ddd}
+.total{margin-top:1rem;font-weight:bold;text-align:center}
+</style>
+</head>
+
+<body>
+<div class="panel">
+
+<div id="auth">
+  <h1>Portal Bosque</h1>
+  <p class="subtitle">Registro de horarios</p>
+  <input id="user" placeholder="Nombre" />
+  <input id="pin" placeholder="Seña (PIN)" type="password" />
+  <button onclick="login()">Ingresar</button>
+  <button onclick="register()">Crear usuario</button>
+</div>
+
+<div id="app" class="hidden">
+  <h1 id="welcome"></h1>
+
+  <input type="date" id="fecha">
+  <input type="time" id="entrada">
+  <input type="time" id="salida">
+  <button onclick="guardar()">Guardar jornada</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Entrada</th>
+        <th>Salida</th>
+        <th>Horas</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="tabla"></tbody>
+  </table>
+
+  <div id="total" class="total"></div>
+
+  <button onclick="share()">Compartir por WhatsApp</button>
+  <button onclick="logout()">Cerrar sesión</button>
+</div>
+
+</div>
+
+<script>
+let currentUser=null;
+
+function register(){
+  const u=user.value.trim();
+  const p=pin.value.trim();
+  if(!u||!p) return alert('Completa los datos');
+  if(localStorage.getItem(u)) return alert('El usuario ya existe');
+  localStorage.setItem(u,JSON.stringify({pin:p,logs:[]}));
+  alert('Usuario creado');
+}
+
+function login(){
+  const data=JSON.parse(localStorage.getItem(user.value));
+  if(!data||data.pin!==pin.value) return alert('Datos incorrectos');
+  currentUser=user.value;
+  document.getElementById('auth').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  welcome.textContent='Usuario: '+currentUser;
+  render();
+}
+
+function logout(){
+  currentUser=null;
+  app.classList.add('hidden');
+  auth.classList.remove('hidden');
+}
+
+function guardar(){
+  const f=fecha.value,i=entrada.value,o=salida.value;
+  if(!f||!i||!o) return;
+  const d=JSON.parse(localStorage.getItem(currentUser));
+  d.logs.unshift({f,i,o});
+  localStorage.setItem(currentUser,JSON.stringify(d));
+  render();
+}
+
+function render(){
+  const d=JSON.parse(localStorage.getItem(currentUser));
+  tabla.innerHTML='';
+  let totalMin=0;
+  d.logs.forEach((l,i)=>{
+    const mins=calc(l.i,l.o);
+    totalMin+=mins;
+    tabla.innerHTML+=`
+    <tr>
+      <td>${l.f.split('-').reverse().join('/')}</td>
+      <td>${l.i}</td>
+      <td>${l.o}</td>
+      <td>${fmt(mins)}</td>
+      <td><button onclick="del(${i})">X</button></td>
+    </tr>`;
+  });
+  total.textContent='Total: '+fmt(totalMin);
+}
+
+function del(i){
+  const d=JSON.parse(localStorage.getItem(currentUser));
+  d.logs.splice(i,1);
+  localStorage.setItem(currentUser,JSON.stringify(d));
+  render();
+}
+
+function calc(i,o){
+  const [ih,im]=i.split(':').map(Number);
+  const [oh,om]=o.split(':').map(Number);
+  return (oh*60+om)-(ih*60+im);
+}
+
+function fmt(m){
+  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+}
+
+function share(){
+  const d=JSON.parse(localStorage.getItem(currentUser));
+  let txt='Horario '+currentUser+'\\n';
+  d.logs.forEach(l=>{
+    txt+=l.f+' '+l.i+'-'+l.o+'\\n';
+  });
+  window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+}
+</script>
+</body>
+</html>
